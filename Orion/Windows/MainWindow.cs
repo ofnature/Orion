@@ -194,16 +194,22 @@ public sealed class MainWindow : Window
         DrawChocobo();
     }
 
-    /// <summary>The companion: whether it is out and for how long, the greens left, and the switch to keep it out.</summary>
+    /// <summary>
+    /// The companion: the switch to keep it out, and while a run is going (the only time Orion feeds
+    /// it) whether it is out and for how long, and the greens left.
+    /// </summary>
     private void DrawChocobo()
     {
-        var left = _chocobo.CompanionTimeLeft;
-        if (left > 0f)
-            ImGui.TextColored(Styling.AccentMint, $"Out, {Math.Ceiling(left / 60f):F0} min left");
-        else
-            ImGui.TextColored(Styling.TextDim, "Not out");
+        if (Busy)
+        {
+            var left = _chocobo.CompanionTimeLeft;
+            if (left > 0f)
+                ImGui.TextColored(Styling.AccentMint, $"Out, {Math.Ceiling(left / 60f):F0} min left");
+            else
+                ImGui.TextColored(Styling.TextDim, "Not out");
 
-        ImGui.TextColored(GreensColor(out var greens), $"Gysahl Greens: {greens}");
+            ImGui.TextColored(GreensColor(out var greens), $"Gysahl Greens: {greens}");
+        }
 
         var keep = _config.KeepChocoboOut;
         if (ImGui.Checkbox("Keep it out", ref keep))

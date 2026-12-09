@@ -764,7 +764,14 @@ public sealed class MainWindow : Window
 
             if (location == null)
             {
-                _locationStatus = $"{mobName}: no location data on GarlandTools.";
+                // GarlandTools having no place is not the end of it: Orion's own records may have one
+                // (Mists Biast, 2026-12-06), and then START travels there all the same.
+                _locationStatus = profile.Spots.Count > 0
+                    ? $"{mobName}: GarlandTools gives no place for it. START farms the spots marked here."
+                    : _trophy.Plan() is { } leg
+                        ? $"{mobName}: GarlandTools gives no place for it, but Orion's own records do: START will travel to "
+                          + $"{Orion.Services.Travel.Zones.Name?.Invoke(leg.Zone.TerritoryId) ?? $"territory {leg.Zone.TerritoryId}"} for {leg.Mob.Name}."
+                        : $"{mobName}: GarlandTools gives no place for it, and Orion's records have none this character can reach. Go to it and mark a spot.";
                 break;
             }
 

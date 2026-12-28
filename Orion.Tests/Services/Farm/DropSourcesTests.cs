@@ -1,4 +1,5 @@
 using Orion.Services.Farm;
+using Orion.Services.HuntLog;
 
 namespace Orion.Tests.Services.Farm;
 
@@ -22,6 +23,19 @@ public sealed class DropSourcesTests
 
         Assert.Contains(37u, drops.MobsFor(5291)); // ground squirrels drop Animal Skin
         Assert.Empty(drops.MobsFor(1));            // gil is not on the list
+    }
+
+    [Fact]
+    public void ShippedAssets_KnowTheDroppersTeamcraftLeavesOut_AndWhereTheyStand()
+    {
+        var assets = Path.Combine(AppContext.BaseDirectory, "Assets");
+        var drops = new DropSources(Path.Combine(assets, DropSources.FileName), _ => { });
+        var positions = HuntPositions.Parse(File.ReadAllText(Path.Combine(assets, HuntPositions.FileName)));
+        var extra = DropSources.Parse(File.ReadAllText(Path.Combine(assets, DropSources.ExtraFileName)));
+
+        Assert.Equal([8507u], drops.MobsFor(27763)); // Hoptrap Leaf
+        Assert.All(extra.Values.SelectMany(mobs => mobs), mob => Assert.NotEmpty(positions[mob]));
+        Assert.All(positions[8507], spot => Assert.Equal(491u, spot.MapId)); // Lakeland, no stray report elsewhere
     }
 
     [Fact]

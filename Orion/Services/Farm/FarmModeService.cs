@@ -67,6 +67,13 @@ public sealed class FarmModeService : IDisposable
     private const double MountGiveUpSeconds = 30.0;
     private const double DismountRetrySeconds = 2.0;
     private DateTime _lastDismountPressUtc = DateTime.MinValue;
+
+    // A mob that could not be landed at, twice: nothing near it is taken again for a while.
+    private const double PassOverSeconds = 60.0;
+    private const float PassOverYalms = 10f;
+    private readonly LandingWatch _landing = new();
+    private Vector3 _passOverPlace;
+    private DateTime _passOverUntilUtc = DateTime.MinValue;
     private DateTime? _mountCastRequestedUtc;
     private bool _mountCastRetried;
     private DateTime _suppressMountUntilUtc = DateTime.MinValue;
@@ -148,6 +155,8 @@ public sealed class FarmModeService : IDisposable
         _mountCastRequestedUtc = null;
         _mountCastRetried = false;
         _suppressMountUntilUtc = DateTime.MinValue;
+        _passOverUntilUtc = DateTime.MinValue;
+        _landing.Reset();
         _flyFailedThisLeg = false;
         _warnedSpecificMountFallback = false;
         CurrentItemCount = PeekItemCount(Profile.ItemId);
@@ -286,8 +295,8 @@ public sealed class FarmModeService : IDisposable
                 area != null ? scanRadius : Math.Max(scanRadius, Profile.LeashRadiusYalms),
                 player,
                 area != null
-                    ? mob => FarmRoamPolicy.InArea(mob, area.Centres, area.RadiusYalms)
-                    : mob => FarmRoamPolicy.InReach(mob, playerPosition, Profile.Spots, Profile.LeashRadiusYalms),
+                    ? mob => !PassedOver(mob) && FarmRoamPolicy.InArea(mob, area.Centres, area.RadiusYalms)
+                    : mob => !PassedOver(mob) && FarmRoamPolicy.InReach(mob, playerPosition, Profile.Spots, Profile.LeashRadiusYalms),
                 Profile.Hunt != null ? Profile.HuntMaxLevel : 0);
         if (candidate != null)
         {
@@ -406,6 +415,10 @@ public sealed class FarmModeService : IDisposable
             _mountCastRetried = false;
         }
 
+        if (!mounted)
+            _landing.Reset();
+        _landing.Riding(DateTime.UtcNow, distanceYalms);
+
         var action = FarmMountPolicy.Decide(
             mounted,
             _mount.IsInFlight,
@@ -415,7 +428,8 @@ public sealed class FarmModeService : IDisposable
             distanceYalms,
             cfg.MountDistanceThresholdYalms,
             cfg.DismountRangeYalms,
-            destinationIsMob);
+            destinationIsMob,
+            landingBlocked: _landing.RidingDown);
 
         switch (action)
         {
@@ -465,6 +479,7 @@ public sealed class FarmModeService : IDisposable
                 if (_vNav.IsPathRunning || _vNav.IsPathfindInProgress)
                     _vNav.Stop();
                 PressDismount();
+                WatchLanding(destination, label);
                 StatusLine = $"Landing near {label}";
                 return true;
 
@@ -472,6 +487,7 @@ public sealed class FarmModeService : IDisposable
                 if (_vNav.IsPathRunning || _vNav.IsPathfindInProgress)
                     _vNav.Stop();
                 PressDismount();
+                WatchLanding(destination, label);
                 StatusLine = "Dismounting";
                 return true;
 
@@ -493,6 +509,36 @@ public sealed class FarmModeService : IDisposable
         _lastDismountPressUtc = now;
         _mount.TryDismount();
     }
+
+    /// <summary>
+    /// A descent stopped by a treetop goes nowhere however often Dismount is pressed. Ride down to the
+    /// destination instead; blocked there as well, leave the mob and go on to the next spot.
+    /// </summary>
+    private void WatchLanding(Vector3 destination, string label)
+    {
+        if (_objectTable.LocalPlayer is not { } player || !_landing.Asked(DateTime.UtcNow, player.Position.Y))
+            return;
+
+        if (!_landing.GiveUp)
+        {
+            _log.Info("[Farm] cannot land near {0} from here ({1:F0}): riding down to it", label, player.Position);
+            return;
+        }
+
+        _log.Info("[Farm] cannot land at {0} either: leaving it and going to the next spot", label);
+        _landing.Reset();
+        _passOverPlace = destination;
+        _passOverUntilUtc = DateTime.UtcNow.AddSeconds(PassOverSeconds);
+        _targetManager.Target = null;
+        _lastEngagedTargetId = 0;
+        _foughtEngaged = false;
+        _spotIndex = FarmRoamPolicy.NextSpotIndex(_spotIndex, Profile.Spots.Count);
+        _atSpot = false;
+        ResetLeg();
+    }
+
+    private bool PassedOver(Vector3 mob)
+        => DateTime.UtcNow < _passOverUntilUtc && FarmRoamPolicy.Flat(mob, _passOverPlace) <= PassOverYalms;
 
     private void CastMount()
     {

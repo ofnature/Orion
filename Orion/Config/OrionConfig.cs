@@ -63,6 +63,15 @@ public sealed class OrionConfig : IPluginConfiguration
     /// </summary>
     public bool KeepChocoboOut { get; set; }
 
+    /// <summary>With <see cref="KeepChocoboOut"/>: when greens are low, buy some in a city on the way to the mobs.</summary>
+    public bool BuyGreens { get; set; }
+
+    /// <summary>Buy when the bags hold this many greens or fewer.</summary>
+    public int BuyGreensAt { get; set; } = 20;
+
+    /// <summary>How many greens to fill the bags up to, 99 at most.</summary>
+    public int BuyGreensUpTo { get; set; } = 99;
+
     /// <summary>Where the character goes when a run completes on its own (not when it is stopped or fails).</summary>
     public Services.Game.RunHome AfterRun { get; set; } = Services.Game.RunHome.Stay;
 

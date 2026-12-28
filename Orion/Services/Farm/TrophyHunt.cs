@@ -9,15 +9,19 @@ namespace Orion.Services.Farm;
 /// become the mob list, no spot is marked, and <see cref="TrophyRunner"/> takes it from there
 /// (the class switch, the trip to the mobs, the patrol). What a hunting list runs for each item.
 /// </summary>
-public sealed class TrophyHunt : ITrophyHunt
+public sealed class TrophyHunt : ITrophyHunt, IRequestedHunt
 {
     private readonly FarmModeService _farm;
     private readonly TrophyRunner _trophy;
     private readonly Func<uint, IReadOnlyList<FarmMob>> _droppers;
 
+    private readonly Func<uint, string> _nameOf;
+
     /// <param name="droppers">The mobs known to drop an item, named; empty when none is known.</param>
-    public TrophyHunt(FarmModeService farm, TrophyRunner trophy, Func<uint, IReadOnlyList<FarmMob>> droppers)
+    /// <param name="nameOf">An item's name.</param>
+    public TrophyHunt(FarmModeService farm, TrophyRunner trophy, Func<uint, IReadOnlyList<FarmMob>> droppers, Func<uint, string> nameOf)
     {
+        _nameOf = nameOf;
         _farm = farm;
         _trophy = trophy;
         _droppers = droppers;
@@ -28,10 +32,24 @@ public sealed class TrophyHunt : ITrophyHunt
     public string StatusLine => _trophy.IsRunning ? _trophy.StatusLine : _farm.StatusLine;
 
     public string? Start(uint itemId, string name, int targetCount)
+        => SetUp(itemId, name, targetCount) ?? _trophy.Start();
+
+    public bool IsDrop(uint itemId) => _droppers(itemId).Count > 0;
+
+    public string? WhyNot(uint itemId)
+        => _droppers(itemId) is { Count: > 0 } mobs ? _trophy.WhyNotRequested(mobs) : NoDropper;
+
+    public string? StartRequested(uint itemId, int targetCount)
+        => SetUp(itemId, _nameOf(itemId), targetCount) ?? _trophy.StartRequested();
+
+    private const string NoDropper = "no mob is known to drop it";
+
+    /// <summary>The item and its droppers as the farm's working profile. Returns why not, or null.</summary>
+    private string? SetUp(uint itemId, string name, int targetCount)
     {
         var mobs = _droppers(itemId);
         if (mobs.Count == 0)
-            return "no mob is known to drop it";
+            return NoDropper;
 
         var profile = _farm.Profile;
         profile.Hunt = null;
@@ -42,7 +60,7 @@ public sealed class TrophyHunt : ITrophyHunt
         foreach (var mob in mobs)
             profile.AddMob(mob.NameId, mob.Name);
         profile.Spots.Clear();
-        return _trophy.Start();
+        return null;
     }
 
     public void Stop(string reason)

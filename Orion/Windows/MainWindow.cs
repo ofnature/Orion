@@ -223,6 +223,39 @@ public sealed class MainWindow : Window
                 "While a run is going, feeds it a Gysahl Green whenever the summon has under five minutes left.\n"
                 + "Only in the field, on foot and out of combat, and not until \"My Little Chocobo\" is done.");
         }
+
+        if (!keep)
+            return;
+        var buy = _config.BuyGreens;
+        if (ImGui.Checkbox("Buy greens when low", ref buy))
+        {
+            _config.BuyGreens = buy;
+            _saveConfig();
+        }
+        if (ImGui.IsItemHovered())
+        {
+            ImGui.SetTooltip(
+                "A run stops at a city vendor on its way to the mobs when greens are low (36 gil each).\n"
+                + "Not when farming spots you marked yourself.");
+        }
+
+        if (!buy)
+            return;
+        var at = _config.BuyGreensAt;
+        ImGui.SetNextItemWidth(36f * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputInt("Buy at or below", ref at, 0, 0))
+        {
+            _config.BuyGreensAt = Math.Clamp(at, 0, GreensTrip.Most - 1);
+            _config.BuyGreensUpTo = Math.Max(_config.BuyGreensUpTo, _config.BuyGreensAt + 1);
+            _saveConfig();
+        }
+        var upTo = _config.BuyGreensUpTo;
+        ImGui.SetNextItemWidth(36f * ImGuiHelpers.GlobalScale);
+        if (ImGui.InputInt("Fill up to", ref upTo, 0, 0))
+        {
+            _config.BuyGreensUpTo = Math.Clamp(upTo, _config.BuyGreensAt + 1, GreensTrip.Most);
+            _saveConfig();
+        }
     }
 
     /// <summary>Greens in the bags, and the colour to say it in: rose when there are none, amber when nearly out.</summary>

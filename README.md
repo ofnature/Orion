@@ -14,6 +14,9 @@ The window has two modes, picked on its left side:
   and rolls into the next rank. Dungeon and FATE mobs are skipped. "Farm this" does one target by
   hand.
 
+With "Keep it out" ticked, the chocobo companion stays summoned while a run is going. "Buy greens
+when low" has a run stop at a city vendor for Gysahl Greens on its way to the mobs.
+
 Under the modes is the **fleet**: what the Orions on your other characters are doing, heard over
 Daedalus's LAN bridge.
 

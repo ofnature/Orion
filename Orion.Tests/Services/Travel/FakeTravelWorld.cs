@@ -152,7 +152,10 @@ public sealed class FakeTravelWorld : ITravelWorld
         return true;
     }
 
-    public Vector3? AetherytePosition(uint aetheryteId) => Attuned.TryGetValue(aetheryteId, out var a) ? a.At : null;
+    /// <summary>The game's data places none of the aetherytes, as for most in the open world.</summary>
+    public bool AetherytesUnplaced { get; set; }
+
+    public Vector3? AetherytePosition(uint aetheryteId) => !AetherytesUnplaced && Attuned.TryGetValue(aetheryteId, out var a) ? a.At : null;
 
     public void RefreshAetheryteList() => Calls.Add("RefreshAetherytes");
 

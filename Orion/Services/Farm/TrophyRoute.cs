@@ -23,8 +23,9 @@ public static class TrophyRoute
     /// no listed mob has a zone that can be reached.
     /// </summary>
     /// <param name="reachable">Whether the character can get into a territory at all (an attuned aetheryte).</param>
+    /// <param name="ceiling">Zones whose mobs are above this level are left out altogether; null takes any.</param>
     public static TrophyLeg? Pick(
-        IReadOnlyList<TrophyCandidate> candidates, uint currentTerritory, int playerLevel, Func<uint, bool> reachable)
+        IReadOnlyList<TrophyCandidate> candidates, uint currentTerritory, int playerLevel, Func<uint, bool> reachable, int? ceiling = null)
     {
         TrophyLeg? here = null;
         TrophyLeg? fits = null;
@@ -34,6 +35,8 @@ public static class TrophyRoute
         {
             foreach (var zone in candidate.Zones)
             {
+                if (zone.Level > ceiling)
+                    continue;
                 if (zone.TerritoryId == currentTerritory)
                 {
                     if (here == null || zone.Reports > here.Zone.Reports)

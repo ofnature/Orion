@@ -247,7 +247,7 @@ public sealed unsafe class TravelWorld : ITravelWorld, IChocoboWorld, IFightClas
                 var level = state->ClassJobLevels[job.ExpArrayIndex];
                 if (level == 0)
                     continue;
-                result.Add(new GearsetInfo(i, entry->ClassJob, job.Name.ExtractText(), job.Role, level));
+                result.Add(new GearsetInfo(i, entry->ClassJob, job.Name.ExtractText(), job.Role, level, job.IsLimitedJob));
             }
         }
         catch (Exception ex)

@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Orion.Services.Game;
@@ -15,8 +16,11 @@ public enum FightAs
     Tank = 2,
 }
 
-/// <summary>A saved gearset: its slot, its class, that class's role and the character's level in it.</summary>
-public readonly record struct GearsetInfo(int Id, uint ClassJobId, string ClassName, int Role, int Level);
+/// <summary>
+/// A saved gearset: its slot, its class, that class's role and the character's level in it.
+/// <paramref name="Limited"/> is a limited job (Blue Mage, Beastmaster).
+/// </summary>
+public readonly record struct GearsetInfo(int Id, uint ClassJobId, string ClassName, int Role, int Level, bool Limited = false);
 
 /// <summary>The gearsets and the class being played, and the switch between them.</summary>
 public interface IFightClassWorld
@@ -53,10 +57,23 @@ public static class FightClassPicker
         if (role == 0)
             return null;
 
+        return Best(gearsets, set => set.Role == role, currentClassJob);
+    }
+
+    /// <summary>
+    /// The highest-level Disciple of War or Magic with a gearset, whatever its role, for a hunt
+    /// another plugin asked for: the class being played then is usually a crafter. Limited jobs are
+    /// left out. Null when no combat gearset is saved.
+    /// </summary>
+    public static GearsetInfo? Highest(IReadOnlyList<GearsetInfo> gearsets, uint currentClassJob)
+        => Best(gearsets, set => set.Role != 0 && !set.Limited, currentClassJob);
+
+    private static GearsetInfo? Best(IReadOnlyList<GearsetInfo> gearsets, Func<GearsetInfo, bool> wanted, uint currentClassJob)
+    {
         GearsetInfo? best = null;
         foreach (var set in gearsets)
         {
-            if (set.Role != role)
+            if (!wanted(set))
                 continue;
             if (best is not { } held
                 || set.Level > held.Level

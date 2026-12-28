@@ -3,8 +3,10 @@
 Teamcraft's file holds positions players' clients reported for every mob: map coordinates, the
 map and zone, the level, and whether the mob belonged to a FATE. This keeps the mobs Orion hunts:
 the hunt log's (Tools/hunt-log-mobs.txt, read from the game's MonsterNote sheets) and every mob
-that drops an item (Orion/Assets/teamcraft-drop-sources.json). It drops FATE spawns, and groups
-each mob's points on a map into a few spots, the busiest first.
+that drops an item (Orion/Assets/teamcraft-drop-sources.json and extra-drop-sources.json). It
+drops FATE spawns, and maps where no report has a level when another map's do (stray reports from
+the middle of a map the mob does not live on), and groups each mob's points on a map into a few
+spots, the busiest first.
 
     python -I Tools/import_teamcraft_monsters.py <path to a downloaded monsters.json>
 
@@ -61,8 +63,11 @@ def main():
 
     with open(os.path.join(here, "hunt-log-mobs.txt"), encoding="utf-8") as f:
         hunt_log = [line.strip() for line in f if line.strip()]
-    with open(os.path.join(here, "..", "Orion", "Assets", "teamcraft-drop-sources.json"), encoding="utf-8") as f:
-        droppers = sorted({str(mob) for mobs in json.load(f).values() for mob in mobs}, key=int)
+    droppers = set()
+    for name in ("teamcraft-drop-sources.json", "extra-drop-sources.json"):
+        with open(os.path.join(here, "..", "Orion", "Assets", name), encoding="utf-8") as f:
+            droppers |= {str(mob) for mobs in json.load(f).values() for mob in mobs}
+    droppers = sorted(droppers, key=int)
     wanted = sorted(set(hunt_log) | set(droppers), key=int)
     with open(sys.argv[1], encoding="utf-8") as f:
         monsters = json.load(f)
@@ -84,6 +89,8 @@ def main():
         if not by_map:
             fate_only.append(name_id)
             continue
+        if any(level for points in by_map.values() for _, _, level in points):
+            by_map = {m: points for m, points in by_map.items() if any(level for _, _, level in points)}
         spots = []
         for map_id in sorted(by_map):
             for x, y, n, level in clusters(by_map[map_id]):

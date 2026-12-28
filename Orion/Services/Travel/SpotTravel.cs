@@ -23,9 +23,6 @@ public sealed class SpotTravel
     /// <summary>How near the first spot the travel leg ends; farm mode walks the rest.</summary>
     private const float SpotStopDistance = 15f;
 
-    /// <summary>Arriving in a zone means standing by its aetheryte.</summary>
-    private const float AetheryteStopDistance = 40f;
-
     private readonly ITravel _travel;
     private readonly ITravelWorld _world;
     private readonly Func<float, float, Vector3?> _floorAt;
@@ -69,11 +66,7 @@ public sealed class SpotTravel
 
         // Another zone: its aetheryte first. The spots' heights can only be asked of that zone's mesh.
         var first = zone.Spots[0];
-        var near = new Vector3(first.X, 0f, first.Y);
-        var arrival = _world.NearestAttunedAetheryte(zone.TerritoryId, near) is { } aetheryte
-            ? _world.AetherytePosition(aetheryte) ?? near
-            : near;
-        _travel.Begin(zone.TerritoryId, arrival, fly: false, land: false, AetheryteStopDistance);
+        _travel.Begin(zone.TerritoryId, new Vector3(first.X, 0f, first.Y), fly: false, land: false);
         StatusLine = $"Travelling to {Zones.Describe(zone.TerritoryId)} for {what}";
         Enter(Phase.EnteringZone, now);
     }
@@ -87,6 +80,14 @@ public sealed class SpotTravel
         switch (_phase)
         {
             case Phase.EnteringZone:
+                // In the zone is far enough: this leg's point has no height, and going on to it aims
+                // under the ground of a high zone (Coerthas stands 270 yalms up).
+                if (_world.TerritoryId == _zone!.TerritoryId && _world.IsReady && !_world.IsTravelBusy && _world.NavReady)
+                {
+                    _travel.Cancel();
+                    Enter(Phase.FindingGround, now);
+                    break;
+                }
                 switch (_travel.Tick())
                 {
                     case TravelStatus.Done:

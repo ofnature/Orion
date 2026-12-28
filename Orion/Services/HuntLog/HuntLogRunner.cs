@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Numerics;
 using Orion.Services.Farm;
+using Orion.Services.Game;
 using Orion.Services.Travel;
 
 namespace Orion.Services.HuntLog;
@@ -21,7 +22,7 @@ namespace Orion.Services.HuntLog;
 /// </summary>
 public sealed class HuntLogRunner : IDisposable
 {
-    private enum Phase { Idle, Travelling, Farming, Settling }
+    private enum Phase { Idle, Shopping, Travelling, Farming, Settling }
 
     /// <summary>No kill on a target for this long: its spots are wrong, empty or contested. Move on.</summary>
     public static readonly TimeSpan StallAfter = TimeSpan.FromMinutes(4);
@@ -41,6 +42,7 @@ public sealed class HuntLogRunner : IDisposable
     private readonly Func<uint> _grandCompany;
     private readonly Func<string?> _missingPlugin;
     private readonly Action<string> _say;
+    private readonly GreensTrip? _greens;
 
     // Keyed by place in the rank: the catalog hands out fresh target objects on every read.
     private readonly Dictionary<(int Entry, int Slot), string> _skipped = new();
@@ -80,7 +82,8 @@ public sealed class HuntLogRunner : IDisposable
         Func<uint> currentClassJob,
         Func<uint> grandCompany,
         Func<string?> missingPlugin,
-        Action<string> say)
+        Action<string> say,
+        GreensTrip? greens = null)
     {
         _catalog = catalog;
         _progress = progress;
@@ -94,6 +97,7 @@ public sealed class HuntLogRunner : IDisposable
         _grandCompany = grandCompany;
         _missingPlugin = missingPlugin;
         _say = say;
+        _greens = greens;
     }
 
     /// <summary>Starts on a log's current rank. Returns why not, or null when it started.</summary>
@@ -146,6 +150,7 @@ public sealed class HuntLogRunner : IDisposable
         _phase = Phase.Idle;
         StatusLine = "Idle";
         _travel.Cancel();
+        _greens?.Cancel();
         if (_farm.IsRunning)
             _farm.Stop("hunt log run stopped");
         _say($"Hunt log run stopped — {reason}. {_filled} target(s) filled"
@@ -167,6 +172,11 @@ public sealed class HuntLogRunner : IDisposable
         var now = _world.UtcNow;
         switch (_phase)
         {
+            case Phase.Shopping:
+                if (!_greens!.Tick())
+                    Depart(now);
+                break;
+
             case Phase.Travelling:
                 switch (_travel.Tick())
                 {
@@ -256,6 +266,18 @@ public sealed class HuntLogRunner : IDisposable
         }
 
         _leg = leg;
+        if (_greens?.Begin(leg.Zone.TerritoryId) == true)
+        {
+            StatusLine = _greens.StatusLine;
+            Enter(Phase.Shopping, now);
+            return;
+        }
+        Depart(now);
+    }
+
+    private void Depart(DateTime now)
+    {
+        var leg = _leg!;
         _travel.Begin(leg.Zone, leg.Target.MobName);
         StatusLine = _travel.StatusLine;
         Enter(Phase.Travelling, now);

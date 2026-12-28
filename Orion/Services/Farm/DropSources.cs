@@ -11,10 +11,12 @@ namespace Orion.Services.Farm;
 /// Drop tables are server-side, so the game's own sheets cannot say; this list is what players'
 /// clients reported, and it is not complete (Zonure Skin and Smilodon Skin were missing when it
 /// was fetched), which is why the search filter built on it can be switched off.
+/// <c>Assets/extra-drop-sources.json</c>, in the same form, fills in items it leaves out.
 /// </summary>
 public sealed class DropSources
 {
     public const string FileName = "teamcraft-drop-sources.json";
+    public const string ExtraFileName = "extra-drop-sources.json";
 
     private readonly Dictionary<uint, uint[]> _mobsByItem;
 
@@ -27,6 +29,12 @@ public sealed class DropSources
         try
         {
             _mobsByItem = Parse(File.ReadAllText(path));
+            var extra = Path.Combine(Path.GetDirectoryName(path)!, ExtraFileName);
+            if (File.Exists(extra))
+            {
+                foreach (var (itemId, mobs) in Parse(File.ReadAllText(extra)))
+                    _mobsByItem.TryAdd(itemId, mobs);
+            }
         }
         catch (Exception ex)
         {

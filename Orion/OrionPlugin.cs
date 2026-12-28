@@ -42,6 +42,7 @@ public sealed class OrionPlugin : IDalamudPlugin
     private readonly HuntLogRunner _hunt;
     private readonly TrophyRunner _trophy;
     private readonly TrophyListRunner _lists;
+    private readonly HuntRequest _request;
     private readonly ChocoboKeeper _chocobo;
     private readonly TravelWorld _world;
     private readonly ChatCommandSender _chat;
@@ -102,16 +103,21 @@ public sealed class OrionPlugin : IDalamudPlugin
         Zones.Name = id => territories.GetRowOrDefault(id)?.PlaceName.ValueNullable?.Name.ExtractText();
         var catalog = new HuntLogCatalog(DataManager);
         var positions = new HuntPositions(HuntPositions.PathBeside(PluginInterface.AssemblyLocation.DirectoryName), DataManager, Warn);
+        // Gysahl Greens for the companion, bought on the way to the mobs. One run goes at a time, so they share it.
+        var greens = new GreensTrip(
+            new Traveller(world), world, new GilShop(Warn), world.ItemCount,
+            () => _config.KeepChocoboOut && _config.BuyGreens && ChocoboUnlocked(),
+            () => (_config.BuyGreensAt, _config.BuyGreensUpTo), Say);
         _hunt = new HuntLogRunner(
             catalog, huntProgress, positions, _farm, new SpotTravel(new Traveller(world), world, nav.FloorAt), world,
             nav.FloorAt, () => _config.Farm.SearchRadiusYalms,
-            () => ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, GrandCompany, MissingTravelPlugin, Say);
+            () => ObjectTable.LocalPlayer?.ClassJob.RowId ?? 0, GrandCompany, MissingTravelPlugin, Say, greens);
 
         // Trophy Hunt with no spot marked: the same travel, to a zone one of the item's droppers lives in.
         _trophy = new TrophyRunner(
             _farm, positions, new SpotTravel(new Traveller(world), world, nav.FloorAt), world,
             world, () => _config.Farm.FightAs, nav.FloorAt, () => _config.Farm.SearchRadiusYalms,
-            () => ObjectTable.LocalPlayer?.Level ?? 0, () => _hunt.IsRunning, MissingTravelPlugin, Say);
+            () => ObjectTable.LocalPlayer?.Level ?? 0, () => _hunt.IsRunning, MissingTravelPlugin, Say, greens);
 
         _settingsWindow = new SettingsWindow(_config, SaveConfig, mounts);
         // A run that reached its goal sends the character home, if a home is chosen. The hunt log
@@ -121,12 +127,19 @@ public sealed class OrionPlugin : IDalamudPlugin
         // The wiki, for an item the bundled list has no mob for. What it answered is remembered.
         _wiki = new WikiDropSource(DataManager, positions, PluginInterface.GetPluginConfigDirectory(), Warn);
         var mobNames = DataManager.GetExcelSheet<Lumina.Excel.Sheets.BNpcName>();
+        var items = DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>();
+        var trophyHunt = new TrophyHunt(_farm, _trophy,
+            itemId => drops.NamedMobsFor(itemId, nameId => mobNames.GetRowOrDefault(nameId)?.Singular.ExtractText())
+                is { Count: > 0 } listed ? listed : _wiki.MobsFor(itemId),
+            itemId => items.GetRowOrDefault(itemId)?.Name.ExtractText() ?? $"item {itemId}");
         _lists = new TrophyListRunner(
-            new TrophyHunt(_farm, _trophy,
-                itemId => drops.NamedMobsFor(itemId, nameId => mobNames.GetRowOrDefault(nameId)?.Singular.ExtractText())
-                    is { Count: > 0 } listed ? listed : _wiki.MobsFor(itemId)),
-            itemId => (int)ItemCount(itemId), () => world.IsDead, () => _hunt.IsRunning, Say);
-        _farm.Ended += completed => { if (completed && !_hunt.IsRunning && !_lists.IsRunning) QueueHome(); };
+            trophyHunt, itemId => (int)ItemCount(itemId), () => world.IsDead, () => _hunt.IsRunning, Say);
+        // A hunt another plugin asked for (Orion.Hunt.Start). Where the character goes after it is the
+        // asker's business, so it never sends it home.
+        _request = new HuntRequest(
+            trophyHunt, itemId => (int)ItemCount(itemId), () => world.InCombat, () => world.IsDead,
+            () => _hunt.IsRunning || _lists.IsRunning || _homeCommand is not null);
+        _farm.Ended += completed => { if (completed && !_hunt.IsRunning && !_lists.IsRunning && !_request.IsRunning) QueueHome(); };
         _hunt.Ended += completed => { if (completed) QueueHome(); };
         _lists.Ended += completed => { if (completed) QueueHome(); };
 
@@ -150,7 +163,6 @@ public sealed class OrionPlugin : IDalamudPlugin
             () => nav.IsAvailable, huntLogPanel, _fleet, world, _config, SaveConfig, _settingsWindow.Toggle);
 
         // "Hunt with Orion" on an item in the bags: the same as picking it in Trophy Hunt's search.
-        var items = DataManager.GetExcelSheet<Lumina.Excel.Sheets.Item>();
         _itemMenu = new ItemContextMenu(
             ContextMenu,
             itemId => drops.MobsFor(itemId).Count > 0 || _wiki.MobsFor(itemId).Count > 0,
@@ -162,7 +174,7 @@ public sealed class OrionPlugin : IDalamudPlugin
             });
 
         // A trip home still to be sent counts: Daedalus should finish the last fight before it goes.
-        _ipc = new OrionIpc(PluginInterface, () => RunGoing || _homeCommand is not null);
+        _ipc = new OrionIpc(PluginInterface, () => RunGoing || _homeCommand is not null, _request);
 
         _windowSystem.AddWindow(_mainWindow);
         _windowSystem.AddWindow(_settingsWindow);
@@ -221,6 +233,7 @@ public sealed class OrionPlugin : IDalamudPlugin
         _trophy.Tick();
         _farm.Update();
         _lists.Tick();
+        _request.Tick();
         _wiki.Tick();
         _chocobo.Tick();
         _fleet.Tick();
@@ -228,7 +241,7 @@ public sealed class OrionPlugin : IDalamudPlugin
     }
 
     /// <summary>A farm run, a hunt log run, Trophy Hunt on its way to the mobs, or a hunting list between items.</summary>
-    private bool RunGoing => _farm.IsRunning || _hunt.IsRunning || _trophy.IsRunning || _lists.IsRunning;
+    private bool RunGoing => _farm.IsRunning || _hunt.IsRunning || _trophy.IsRunning || _lists.IsRunning || _request.IsRunning;
 
     /// <summary>A run completed: line up the trip home the settings name, if any.</summary>
     private void QueueHome()
@@ -367,6 +380,8 @@ public sealed class OrionPlugin : IDalamudPlugin
             _hunt.Stop(reason);
         else if (_lists.IsRunning)
             _lists.Stop(reason);
+        else if (_request.IsRunning)
+            _request.Stop(reason);
         else if (_trophy.IsRunning)
             _trophy.Stop(reason);
         else

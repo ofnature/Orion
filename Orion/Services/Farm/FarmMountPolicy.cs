@@ -47,6 +47,7 @@ public static class FarmMountPolicy
     /// <param name="mountThresholdYalms">Legs longer than this mount up; shorter legs walk.</param>
     /// <param name="dismountRangeYalms">Mob-destination edge distance at which to get off.</param>
     /// <param name="destinationIsMob">True when traveling to an acquired mob, false for a patrol spot.</param>
+    /// <param name="landingBlocked">Getting off here was tried and something under the mount is in the way: ride on to the destination.</param>
     /// <param name="arriveToleranceYalms">Spot arrival tolerance — inside it there is no travel to do.</param>
     public static FarmTravelAction Decide(
         bool mounted,
@@ -58,8 +59,12 @@ public static class FarmMountPolicy
         float mountThresholdYalms,
         float dismountRangeYalms,
         bool destinationIsMob,
-        float arriveToleranceYalms = FarmRoamPolicy.ArriveToleranceYalms)
+        float arriveToleranceYalms = FarmRoamPolicy.ArriveToleranceYalms,
+        bool landingBlocked = false)
     {
+        if (mounted && landingBlocked)
+            return FarmTravelAction.Ride;
+
         if (inCombat)
             return mounted ? FarmTravelAction.Dismount : FarmTravelAction.Walk;
 

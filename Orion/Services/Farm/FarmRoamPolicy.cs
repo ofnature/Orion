@@ -56,6 +56,19 @@ public static class FarmRoamPolicy
     /// <summary>Mobs this close to the character are taken wherever the spots are.</summary>
     public const float NearbyYalms = 30f;
 
+    /// <summary>
+    /// How far around the character mobs are looked for: as far as the game lists them reliably in the open
+    /// world. A shorter look flies past the ones standing between two patrol points, which are 80 apart.
+    /// </summary>
+    public const float ScanYalms = 100f;
+
+    /// <summary>
+    /// A mob is targeted from this near (edge distance), and only travelled to from further off. A target set on
+    /// one 60 yalms away did not hold: every poll stopped the flight and targeted it again, and the character
+    /// hung in the air between two spots until moved by hand (Sorbets, 2026-12-29). Those taken from about 50 held.
+    /// </summary>
+    public const float TakeTargetYalms = 40f;
+
     /// <summary>A path that leaves the character less than this much nearer got nowhere.</summary>
     public const float ProgressYalms = 2f;
 

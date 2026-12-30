@@ -338,6 +338,23 @@ public class TravellerTests
         Assert.Equal(0, world.MoveCount);
     }
 
+    /// <summary>The Sea of Clouds, 2026-12-29: its mesh took 56 s to build, and the trip was given up after 30.</summary>
+    [Fact]
+    public void A_mesh_being_built_is_waited_for()
+    {
+        var world = new FakeTravelWorld { NavReady = false, NavBuilding = true, PlayerPosition = Node + new Vector3(20, 0, 0) };
+        var travel = new Traveller(world);
+        travel.Begin(1187, Node, fly: false, land: false);
+        for (var i = 0; i < 90; i++) { travel.Tick(); world.Advance(1); }
+        Assert.Equal(TravelStatus.Running, travel.Status);
+
+        world.NavBuilding = false;                           // built, and handed over a moment later
+        for (var i = 0; i < 5; i++) { travel.Tick(); world.Advance(1); }
+        world.NavReady = true;
+        for (var i = 0; i < 5; i++) { travel.Tick(); world.Advance(1); }
+        Assert.Equal(1, world.MoveCount);
+    }
+
     [Fact]
     public void Landing_waits_for_both_feet_on_the_ground()
     {

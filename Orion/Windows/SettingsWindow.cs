@@ -109,16 +109,6 @@ public sealed class SettingsWindow : Window
             changed = true;
         }
 
-        var scanRadius = farm.ScanRadiusYalms;
-        SetSliderWidth("mob scan radius (yalms)");
-        if (ImGui.SliderFloat("mob scan radius (yalms)", ref scanRadius, 10f, 100f, "%.0f"))
-        {
-            farm.ScanRadiusYalms = scanRadius;
-            changed = true;
-        }
-        if (ImGui.IsItemHovered())
-            ImGui.SetTooltip("How far around the character to look for the listed mobs, after every kill.\nWhen Orion marked the spots itself, mobs must be inside the search area;\non spots you marked, inside the leash.");
-
         Styling.VSpace(6f);
         Styling.SectionLabel("When a run completes");
         ImGui.SetNextItemWidth(260);

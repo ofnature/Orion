@@ -34,6 +34,7 @@ public sealed class AriadneIpc
     private ICallGateSubscriber<Vector3, bool, float, bool>? _moveCloseTo;
     private ICallGateSubscriber<bool>? _pathfindInProgress;
     private ICallGateSubscriber<bool>? _isRunning;
+    private ICallGateSubscriber<float>? _buildProgress;
     private ICallGateSubscriber<string>? _lastResult;
     private ICallGateSubscriber<object>? _stop;
     private ICallGateSubscriber<Vector3, float, float, Task<Vector3?>>? _nearestReachable;
@@ -48,6 +49,10 @@ public sealed class AriadneIpc
     public bool IsReady => Try(() =>
         (_isConnected ??= _pluginInterface.GetIpcSubscriber<bool>("Ariadne.IsConnected")).InvokeFunc()
         && (_zoneStatus ??= _pluginInterface.GetIpcSubscriber<int>("Ariadne.ZoneStatus")).InvokeFunc() is 2 or 3, false);
+
+    /// <summary>A mesh is being built, or waits behind another zone's build: 0 to 1, and -1 when there is none to wait for.</summary>
+    public bool IsBuilding => Try(() =>
+        (_buildProgress ??= _pluginInterface.GetIpcSubscriber<float>("Ariadne.Nav.BuildProgress")).InvokeFunc() >= 0f, false);
 
     /// <summary>
     /// Pathfind and follow. A range above zero stops within it of the point itself (in 3D, measured to

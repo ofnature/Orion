@@ -130,7 +130,10 @@ public sealed class Traveller : ITravel
     private static readonly TimeSpan MountWait = TimeSpan.FromSeconds(12);
     private static readonly TimeSpan MountRetry = TimeSpan.FromSeconds(2);
 
-    /// <summary>A zone just loaded may not have its mesh yet; Ariadne's answers in ~0.1 s, this is the backstop.</summary>
+    /// <summary>
+    /// How long to go without a mesh while Ariadne is not building one. Its answer comes ~0.1 s after zoning in, but
+    /// a zone it has never built takes a minute or more (The Sea of Clouds, 56 s, 2026-12-29), and is waited for.
+    /// </summary>
     private static readonly TimeSpan NavWait = TimeSpan.FromSeconds(30);
 
     /// <summary>How long Ariadne gets to say it has started, and to stop refusing a move.</summary>
@@ -619,7 +622,8 @@ public sealed class Traveller : ITravel
         {
             if (!_world.NavReady)
             {
-                if (now - _phaseStart > NavWait)
+                if (_world.NavBuilding) _phaseStart = now;
+                else if (now - _phaseStart > NavWait)
                     Fail("Ariadne has no mesh for this zone — is it loaded?", TravelFailure.Interrupted);
                 return;
             }

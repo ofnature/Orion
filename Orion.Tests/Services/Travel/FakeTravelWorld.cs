@@ -24,6 +24,7 @@ public sealed class FakeTravelWorld : ITravelWorld
     public bool CanMountHere { get; set; } = true;
     public bool CanFlyHere { get; set; }
     public bool NavReady { get; set; } = true;
+    public bool NavBuilding { get; set; }
     public bool IsMoving { get; set; }
     public string MoveResult { get; set; } = string.Empty;
 

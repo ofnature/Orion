@@ -57,6 +57,9 @@ public interface ITravelWorld
     /// <summary>Ariadne is connected and has this zone's mesh.</summary>
     bool NavReady { get; }
 
+    /// <summary>This zone's mesh is being built, or waits its turn to be: it will come.</summary>
+    bool NavBuilding { get; }
+
     /// <summary>
     /// Hand Ariadne the point. A range above zero stops within it of the point itself. Flying, Ariadne
     /// calls the mount when on foot and keeps it at the end. False when Ariadne refused the request.

@@ -48,6 +48,9 @@ public sealed class FarmModeService : IDisposable
     /// <summary>The engaged target turned on us or took damage: a fight, not just a target.</summary>
     private bool _foughtEngaged;
     private ulong _approachTargetId;
+
+    /// <summary>The mob being travelled to and not targeted yet: too far off for a target to hold.</summary>
+    private ulong _headingForId;
     private DateTime? _atTagRangeSinceUtc;
 
     // The walk to the active spot: whether a path was asked for, how far off the spot was then,
@@ -150,6 +153,7 @@ public sealed class FarmModeService : IDisposable
         ResetLeg();
         Kills = 0;
         _lastEngagedTargetId = 0;
+        _headingForId = 0;
         _foughtEngaged = false;
         _lastProgressUtc = DateTime.UtcNow;
         _mountCastRequestedUtc = null;
@@ -286,13 +290,12 @@ public sealed class FarmModeService : IDisposable
         // it however near, so mob after mob cannot lead the toon away (FarmRoamPolicy.InArea).
         // On marked spots: inside the leash of any spot or right beside the character
         // (FarmRoamPolicy.InReach).
-        var scanRadius = Math.Clamp(_configuration.Farm.ScanRadiusYalms, 10f, 100f);
         var playerPosition = player.Position;
         var area = _area;
         var candidate = _enemies.FindNearestAggroedEnemy(AggroCleanupRangeYalms, player)
             ?? _enemies.FindNearestEnemyByNameIds(
                 Profile.MobNameIds,
-                area != null ? scanRadius : Math.Max(scanRadius, Profile.LeashRadiusYalms),
+                area != null ? FarmRoamPolicy.ScanYalms : Math.Max(FarmRoamPolicy.ScanYalms, Profile.LeashRadiusYalms),
                 player,
                 area != null
                     ? mob => !PassedOver(mob) && FarmRoamPolicy.InArea(mob, area.Centres, area.RadiusYalms)
@@ -301,6 +304,23 @@ public sealed class FarmModeService : IDisposable
         if (candidate != null)
         {
             ResetLeg(); // the fight will leave the character somewhere else
+            var onTheWay = _headingForId == candidate.GameObjectId;
+            var edge = Vector3.Distance(playerPosition, candidate.Position) - candidate.HitboxRadius - player.HitboxRadius;
+            if (edge > FarmRoamPolicy.TakeTargetYalms)
+            {
+                // Go there first, and target it from near.
+                if (!onTheWay)
+                {
+                    _headingForId = candidate.GameObjectId;
+                    _flyFailedThisLeg = false; // new travel leg
+                    if (_vNav.IsPathRunning)
+                        _vNav.Stop();
+                    _log.Info("[Farm] {0} is {1:F0}y off: going there", candidate.Name, edge);
+                }
+                ApproachTarget(player, candidate);
+                return;
+            }
+            _headingForId = 0;
             _daedalus.RecordTargetWrite(candidate.GameObjectId);
             _targetManager.Target = candidate;
             // Remember the mob at ACQUISITION: high-level toons one-shot farm mobs inside a single
@@ -309,11 +329,22 @@ public sealed class FarmModeService : IDisposable
             // target is gone, by whether the mob is dead.
             _lastEngagedTargetId = candidate.GameObjectId;
             _foughtEngaged = false;
-            _flyFailedThisLeg = false; // new travel leg
-            if (_vNav.IsPathRunning)
-                _vNav.Stop();
+            if (!onTheWay)
+            {
+                _flyFailedThisLeg = false; // new travel leg
+                if (_vNav.IsPathRunning)
+                    _vNav.Stop();
+            }
             StatusLine = $"Targeting {candidate.Name}";
             return;
+        }
+
+        if (_headingForId != 0)
+        {
+            // It is gone, killed by someone else or walked off: not on to where it was.
+            _headingForId = 0;
+            if (_vNav.IsPathRunning)
+                _vNav.Stop();
         }
 
         Roam(player.Position, spot);

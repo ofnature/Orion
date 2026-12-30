@@ -274,6 +274,7 @@ public sealed unsafe class TravelWorld : ITravelWorld, IChocoboWorld, IFightClas
     // ── Ariadne ──
 
     public bool NavReady => _ariadne.IsReady;
+    public bool NavBuilding => _ariadne.IsBuilding;
     public bool MoveTo(Vector3 destination, bool fly, float range) => _ariadne.MoveTo(destination, fly, range);
     public bool IsMoving => _ariadne.IsBusy;
     public string MoveResult => _ariadne.LastResult;

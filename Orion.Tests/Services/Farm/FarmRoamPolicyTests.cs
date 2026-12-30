@@ -42,15 +42,6 @@ public class FarmRoamPolicyTests
     }
 
     [Fact]
-    public void NextSpotIndex_WrapsAround()
-    {
-        Assert.Equal(1, FarmRoamPolicy.NextSpotIndex(0, 3));
-        Assert.Equal(2, FarmRoamPolicy.NextSpotIndex(1, 3));
-        Assert.Equal(0, FarmRoamPolicy.NextSpotIndex(2, 3));
-        Assert.Equal(0, FarmRoamPolicy.NextSpotIndex(5, 0));
-    }
-
-    [Fact]
     public void IsComplete_ThresholdBehavior()
     {
         Assert.False(FarmRoamPolicy.IsComplete(9, 10));

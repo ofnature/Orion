@@ -42,8 +42,8 @@ public static class SearchPoints
     public static float AreaRadius(float radiusYalms) => Math.Max(Rings(radiusYalms), 1) * RingYalms;
 
     /// <summary>
-    /// The recorded spots, each followed by its rings of points, nearest ring first and each ring
-    /// walked round in order. Left out: points with no floor, up a cliff, or on top of a point
+    /// The recorded spots with rings of points round each, nearest ring first, put in the order of a
+    /// short loop that starts at the first recorded spot (<see cref="Loop"/>). Left out: points with no floor, up a cliff, or on top of a point
     /// already kept or of another recorded spot. The recorded spots are always all kept; the extra
     /// points are shared between them under <see cref="MaxPatrolPoints"/>.
     /// </summary>
@@ -92,7 +92,48 @@ public static class SearchPoints
                 }
             }
         }
-        return patrol;
+        return Loop(patrol);
+    }
+
+    /// <summary>
+    /// The same points in the order of a short round trip, the first one still first: always on to the nearest one
+    /// left, then stretches turned round as long as that shortens the loop. Ring by ring, each spot in turn, the
+    /// patrol flew back and forth over ground it had just searched.
+    /// </summary>
+    public static List<Vector3> Loop(IReadOnlyList<Vector3> points)
+    {
+        var left = new List<Vector3>(points);
+        var loop = new List<Vector3>(points.Count);
+        while (left.Count > 0)
+        {
+            var next = 0;
+            for (var i = 1; loop.Count > 0 && i < left.Count; i++)
+            {
+                if (FarmRoamPolicy.Flat(loop[^1], left[i]) < FarmRoamPolicy.Flat(loop[^1], left[next]))
+                    next = i;
+            }
+            loop.Add(left[next]);
+            left.RemoveAt(next);
+        }
+
+        for (var shorter = true; shorter;)
+        {
+            shorter = false;
+            for (var i = 1; i < loop.Count - 1; i++)
+            {
+                for (var j = i + 1; j < loop.Count; j++)
+                {
+                    var after = loop[(j + 1) % loop.Count];
+                    var now = FarmRoamPolicy.Flat(loop[i - 1], loop[i]) + FarmRoamPolicy.Flat(loop[j], after);
+                    var turned = FarmRoamPolicy.Flat(loop[i - 1], loop[j]) + FarmRoamPolicy.Flat(loop[i], after);
+                    if (turned >= now - 0.1f)
+                        continue;
+                    loop.Reverse(i, j - i + 1);
+                    shorter = true;
+                }
+            }
+        }
+        return loop;
     }
 
     private static bool IsNearAny(Vector3 point, IReadOnlyList<Vector2> places)

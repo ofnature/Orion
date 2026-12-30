@@ -50,9 +50,6 @@ public static class FarmRoamPolicy
         return FarmRoamAction.Stay;
     }
 
-    public static int NextSpotIndex(int current, int spotCount)
-        => spotCount <= 0 ? 0 : (current + 1) % spotCount;
-
     /// <summary>Mobs this close to the character are taken wherever the spots are.</summary>
     public const float NearbyYalms = 30f;
 
@@ -123,23 +120,6 @@ public static class FarmRoamPolicy
                 return true;
         }
         return false;
-    }
-
-    /// <summary>The patrol point nearest the character, to carry on from after a kill; 0 when there is none.</summary>
-    public static int NearestSpotIndex(Vector3 player, IReadOnlyList<Vector3> spots)
-    {
-        var nearest = 0;
-        var best = float.MaxValue;
-        for (var i = 0; i < spots.Count; i++)
-        {
-            var distance = Flat(player, spots[i]);
-            if (distance < best)
-            {
-                best = distance;
-                nearest = i;
-            }
-        }
-        return nearest;
     }
 
     /// <summary>

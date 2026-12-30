@@ -40,6 +40,7 @@ public sealed class FarmModeService : IDisposable
 
     private readonly Stopwatch _pollClock = Stopwatch.StartNew();
     private int _spotIndex;
+    private readonly PatrolLap _lap = new();
     private bool _atSpot;
     private DateTime _arrivedAtSpotUtc;
     private DateTime _lastProgressUtc;
@@ -149,6 +150,7 @@ public sealed class FarmModeService : IDisposable
         IsRunning = true;
         _area = area;
         _spotIndex = 0;
+        _lap.Reset();
         _atSpot = false;
         ResetLeg();
         Kills = 0;
@@ -274,10 +276,10 @@ public sealed class FarmModeService : IDisposable
             _foughtEngaged = false;
 
             // Roaming: the fight ended somewhere new. If nothing else is in sight from here, the
-            // patrol carries on from the point nearest the character, not back where it left off.
+            // patrol carries on from the nearest point not searched yet, not back where it left off.
             if (_area != null && Profile.Spots.Count > 1)
             {
-                _spotIndex = FarmRoamPolicy.NearestSpotIndex(player.Position, Profile.Spots);
+                _spotIndex = _lap.NearestLeft(player.Position, Profile.Spots);
                 _atSpot = false;
             }
         }
@@ -563,7 +565,7 @@ public sealed class FarmModeService : IDisposable
         _targetManager.Target = null;
         _lastEngagedTargetId = 0;
         _foughtEngaged = false;
-        _spotIndex = FarmRoamPolicy.NextSpotIndex(_spotIndex, Profile.Spots.Count);
+        _spotIndex = _lap.Next(_spotIndex, Profile.Spots.Count);
         _atSpot = false;
         ResetLeg();
     }
@@ -690,7 +692,7 @@ public sealed class FarmModeService : IDisposable
                 break;
 
             case FarmRoamAction.AdvanceSpot:
-                _spotIndex = FarmRoamPolicy.NextSpotIndex(_spotIndex, Profile.Spots.Count);
+                _spotIndex = _lap.Next(_spotIndex, Profile.Spots.Count);
                 _atSpot = false;
                 ResetLeg();
                 _flyFailedThisLeg = false; // new travel leg

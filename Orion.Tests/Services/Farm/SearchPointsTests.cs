@@ -150,6 +150,26 @@ public class SearchPointsTests
     }
 
     [Fact]
+    public void Loop_TheCoerthasPatrol_IsMuchShorterThanItWasFlown()
+    {
+        // Eighteen spots of the Gelato run of 2026-12-29, in the order it went to them.
+        Vector3[] flown =
+        [
+            new(-5f, 0f, 269f), new(56f, 0f, 267f), new(-5f, 0f, 349f), new(-85f, 0f, 269f), new(201f, 0f, 207f), new(200f, 0f, 326f),
+            new(142f, 0f, 331f), new(51f, 0f, 413f), new(-146f, 0f, 199f), new(-66f, 0f, 123f), new(-5f, 0f, 209f), new(75f, 0f, 209f),
+            new(-85f, 0f, 209f), new(144f, 0f, 151f), new(141f, 0f, 271f), new(56f, 0f, 356f), new(-153f, 0f, 270f), new(-153f, 0f, 147f),
+        ];
+        static float Length(IReadOnlyList<Vector3> lap) => lap.Select((p, i) => FarmRoamPolicy.Flat(p, lap[(i + 1) % lap.Count])).Sum();
+
+        var loop = SearchPoints.Loop(flown);
+
+        Assert.Equal(flown[0], loop[0]);
+        Assert.Equal(flown.ToHashSet(), loop.ToHashSet());
+        Assert.Equal(flown.Length, loop.Count);
+        Assert.True(Length(loop) < 0.65f * Length(flown), $"{Length(loop):F0}y against {Length(flown):F0}y");
+    }
+
+    [Fact]
     public void Around_KeepsEveryRecordedSpot_AndTheirOrder()
     {
         // Two recorded spots nearly on top of each other are both kept: they are where the mob was seen.
